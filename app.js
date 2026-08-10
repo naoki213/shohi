@@ -80,8 +80,15 @@
 
   /* ===== 文字一致率（LCSベース） =====
    * 2 * LCS長 / (Aの文字数 + Bの文字数) を百分率で返す。
-   * 空白・改行は比較対象から除外する。 */
-  const normalizeForCompare = (s) => String(s || '').replace(/\s+/g, '');
+   * 空白・改行に加えて、（法35の２①②）のような法令番号や☆（重要度の星）は
+   * 採点対象外として比較前に除去する。 */
+  const CITATION_RE = /[（(][法令規則][^）)]*[）)]/g;
+  const STAR_RE = /☆+/g;
+  const normalizeForCompare = (s) =>
+    String(s || '')
+      .replace(CITATION_RE, '')
+      .replace(STAR_RE, '')
+      .replace(/\s+/g, '');
 
   function lcsLength(a, b) {
     const n = a.length;
