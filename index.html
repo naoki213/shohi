@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>消費税法 理論暗記アプリ</title>
+
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- Chart.js（Dタブのグラフ用） -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <!-- ===== 上部固定タブ ===== -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">消費税法 理論暗記</div>
+      <nav class="tabs">
+        <button class="tab-btn active" data-target="#tab-a">A 出題</button>
+        <button class="tab-btn" data-target="#tab-b">B 問題作成</button>
+        <button class="tab-btn" data-target="#tab-c">C 編集・確認</button>
+        <button class="tab-btn" data-target="#tab-d">D 記録</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- ====== A: 出題 ====== -->
+    <section id="tab-a" class="page show">
+      <div class="card">
+        <div id="dailyGoalBanner" class="daily-goal-banner">
+          <span id="dailyGoalText"></span>
+        </div>
+        <h2>出題</h2>
+        <div class="controls">
+          <button id="startAllBtn" class="btn primary">すべてから出題</button>
+          <button id="startByCatBtn" class="btn">カテゴリを意識して出題</button>
+        </div>
+        <p class="muted" style="margin-top:8px;">
+          条文の題（見出し）だけが表示されます。内容を思い出しながら解答欄に書き出し、「解答」ボタンで正答と自動採点を確認してください。
+        </p>
+      </div>
+
+      <div class="quiz-grid">
+        <!-- 問題欄 -->
+        <div class="card">
+          <div class="quiz-label">問題欄</div>
+          <div id="questionMeta" class="question-meta muted"></div>
+          <div id="questionContainer" class="question-container">
+            <div class="placeholder">「すべてから出題」または「カテゴリを意識して出題」を押してください。</div>
+          </div>
+        </div>
+
+        <!-- 正答表示欄 -->
+        <div class="card">
+          <div class="quiz-label">正答表示欄</div>
+          <div id="answerContainer" class="answer-container">
+            <div class="placeholder">解答すると、ここに正答と一致率が表示されます。</div>
+          </div>
+        </div>
+
+        <!-- 解答入力欄 -->
+        <div class="card">
+          <div class="quiz-label">解答入力欄</div>
+          <textarea id="userAnswerInput" class="editor answer-input" rows="6"
+                    placeholder="ここに条文の内容を思い出して書いてください。"></textarea>
+          <div class="row right gap">
+            <button id="skipBtn" class="btn">スキップ（採点なし）</button>
+            <button id="submitAnswerBtn" class="btn primary">解答</button>
+            <button id="nextBtn" class="btn primary hidden">次の問題へ</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====== B: 問題作成 ====== -->
+    <section id="tab-b" class="page">
+      <div class="card">
+        <h2>問題作成（条文の題と内容）</h2>
+
+        <div class="row">
+          <label for="titleInput">条文の題（出題される見出し）：</label>
+        </div>
+        <textarea id="titleInput" class="editor" rows="2"
+                  placeholder="例：課税の対象"></textarea>
+
+        <div class="row" style="margin-top:8px;">
+          <label for="contentInput">内容（覚える条文の全文）：</label>
+        </div>
+        <textarea id="contentInput" class="editor" rows="6"
+                  placeholder="例：国内において事業者が行った資産の譲渡等（特定資産の譲渡等を除く。）及び特定仕入れには、消費税を課する。"></textarea>
+
+        <div class="row" style="margin-top:8px;">
+          <label for="catInput">カテゴリ（カンマ区切りで複数可）：</label>
+          <input id="catInput" type="text" class="input" placeholder="例：課税の対象, 用語の意義" />
+        </div>
+
+        <div class="row right">
+          <button id="saveProblemBtn" class="btn primary">保存（Cに追加）</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>参考データの読み込み</h2>
+        <p class="muted">
+          アプリに同梱されている消費税法理論の参考データ（<span id="seedTotalCount">0</span>件）から、
+          まだ登録されていない問題だけを追加で読み込みます。既存の問題のスコアや正答/回答数はそのまま保持されます。
+        </p>
+        <div id="seedStatus" class="muted"></div>
+        <div class="row right">
+          <button id="loadSeedBtn" class="btn">参考データを読み込む</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====== C: 編集・確認 ====== -->
+    <section id="tab-c" class="page">
+      <div class="card">
+        <h2>編集・確認</h2>
+
+        <!-- カテゴリフィルタ -->
+        <div class="row">
+          <input id="catSearchInput"
+            type="text"
+            class="input"
+            placeholder="🔍 カテゴリを検索"
+            style="width:100%;" />
+        </div>
+        <div class="row wrap">
+          <div class="chips" id="catChips"></div>
+          <button id="clearCatFilterBtn" class="btn">カテゴリ絞り込み解除</button>
+        </div>
+
+        <!-- 🔍 検索 -->
+        <div class="row">
+          <input id="searchInput"
+            type="text"
+            class="input"
+            placeholder="🔍 問題文・解答・カテゴリを検索"
+            style="width:100%;" />
+        </div>
+
+        <div class="row gap">
+          <button id="exportJsonBtn" class="btn">エクスポート（JSON）</button>
+          <label class="btn">
+            インポート（JSON）
+            <input id="importJsonInput" type="file" accept="application/json" hidden />
+          </label>
+          <button id="purgeDeletedBtn" class="btn danger">🧹 削除済み問題を完全削除</button>
+        </div>
+
+        <div id="storageInfo" class="muted"></div>
+
+        <div id="problemList" class="problem-list"></div>
+      </div>
+    </section>
+
+    <!-- ====== D: 記録 ====== -->
+    <section id="tab-d" class="page">
+      <div class="card">
+        <h2>カテゴリ別スコア達成数</h2>
+
+        <!-- スコアthreshold切り替え -->
+        <div class="row wrap">
+          <span class="muted">スコア基準：</span>
+          <button class="btn small score-filter-btn" data-threshold="1">+1以上</button>
+          <button class="btn small score-filter-btn primary" data-threshold="3">+3以上</button>
+          <button class="btn small score-filter-btn" data-threshold="5">+5以上</button>
+          <button class="btn small score-filter-btn" data-threshold="7">+7以上</button>
+        </div>
+
+        <div class="chart-wrap"><canvas id="progressChart"></canvas></div>
+      </div>
+
+      <div class="card">
+        <h2>日別記録（正答/回答）</h2>
+        <div id="dailyList" class="daily-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== 出題条件モーダル（カテゴリ＋スコア） ===== -->
+  <div id="catModal" class="modal hidden" aria-hidden="true">
+    <div class="modal-content">
+      <h3>出題条件を選択</h3>
+
+      <div class="modal-section">
+        <h4>カテゴリ</h4>
+        <p class="muted">※未選択の場合は全カテゴリから出題します。</p>
+        <div class="row">
+          <input id="catModalSearchInput"
+            type="text"
+            class="input"
+            placeholder="🔍 カテゴリを検索"
+            style="width:100%;" />
+        </div>
+        <div id="catModalBody" class="modal-body"></div>
+      </div>
+
+      <div class="modal-section">
+        <h4>スコア条件</h4>
+        <div id="modalScoreChips" class="chips">
+          <label class="chip">
+            <input type="radio" name="scoreFilter" value="" checked />制限なし
+          </label>
+          <label class="chip">
+            <input type="radio" name="scoreFilter" value="limit" />
+            <input id="scoreLimitInput" type="number" class="input"
+                   value="3" step="0.5" min="-5" max="10"
+                   style="width:70px;" />
+            点以下のみ出題
+          </label>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="catModalCancel" class="btn">キャンセル</button>
+        <button id="catModalStart" class="btn primary">この条件で出題</button>
+      </div>
+    </div>
+    <div class="modal-backdrop"></div>
+  </div>
+
+  <!-- ===== Cタブ詳細編集モーダル ===== -->
+  <div id="editModal" class="modal hidden" aria-hidden="true">
+    <div class="modal-content large">
+      <h3>問題編集</h3>
+
+      <div class="row">
+        <label for="editCatInput">カテゴリ（カンマ区切り）：</label>
+        <input id="editCatInput" type="text" class="input" />
+      </div>
+
+      <div class="row">
+        <label for="editTitleInput">条文の題：</label>
+      </div>
+      <textarea id="editTitleInput" class="editor" rows="2"></textarea>
+
+      <div class="row" style="margin-top:8px;">
+        <label for="editContentInput">内容：</label>
+      </div>
+      <textarea id="editContentInput" class="editor" rows="6"></textarea>
+
+      <div class="row space">
+        <div class="muted" id="editMeta"></div>
+        <div class="modal-actions">
+          <button id="editCancelBtn" class="btn">閉じる</button>
+          <button id="editSaveBtn" class="btn primary">保存</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-backdrop"></div>
+  </div>
+
+  <script src="theory-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
