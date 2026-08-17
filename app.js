@@ -116,6 +116,31 @@
     return (2 * lcs * 100) / (a.length + b.length);
   }
 
+  /* ===== 小タイトル（（１）（２）…）の抽出 =====
+   * 内容の中で「（１）」「（２）」のように始まる行は、条文の構成を示す
+   * 「小タイトル」として扱う。これらは解答欄にあらかじめ表示しておき、
+   * 採点（一致率の計算）の対象からも除外する。 */
+  const LABEL_LINE_RE = /^[（(]\s*[0-9０-９]{1,2}\s*[）)]/;
+
+  function splitContentLines(content) {
+    const lines = String(content || '')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+    return {
+      outlineLines: lines.filter((l) => LABEL_LINE_RE.test(l)),
+      answerLines: lines.filter((l) => !LABEL_LINE_RE.test(l)),
+    };
+  }
+
+  function stripLabelLines(text) {
+    return String(text || '')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l && !LABEL_LINE_RE.test(l))
+      .join('\n');
+  }
+
   function markFromPercent(percent) {
     if (percent >= 80) return 'o';
     if (percent >= 60) return 'd';
@@ -940,9 +965,17 @@
       answerContainer.innerHTML = '<div class="placeholder">解答すると、ここに正答と一致率が表示されます。</div>';
     }
     if (userAnswerInput) {
-      userAnswerInput.value = '';
+      const { outlineLines } = splitContentLines(p.content);
       userAnswerInput.disabled = false;
-      userAnswerInput.focus();
+      if (outlineLines.length) {
+        userAnswerInput.value = outlineLines.map((l) => `${l}\n\n`).join('');
+        userAnswerInput.focus();
+        const firstBlankPos = outlineLines[0].length + 1;
+        userAnswerInput.setSelectionRange(firstBlankPos, firstBlankPos);
+      } else {
+        userAnswerInput.value = '';
+        userAnswerInput.focus();
+      }
     }
     if (submitAnswerBtn) submitAnswerBtn.classList.remove('hidden');
     if (skipBtn) skipBtn.classList.remove('hidden');
@@ -994,8 +1027,11 @@
     if (!p || answered) return;
     answered = true;
 
-    const userText = userAnswerInput ? userAnswerInput.value : '';
-    const percent = similarityPercent(userText, p.content);
+    const rawUserText = userAnswerInput ? userAnswerInput.value : '';
+    const userText = stripLabelLines(rawUserText);
+    const { answerLines } = splitContentLines(p.content);
+    const answerTarget = answerLines.length ? answerLines.join('\n') : p.content;
+    const percent = similarityPercent(userText, answerTarget);
     const mark = markFromPercent(percent);
 
     applyMark(p, mark);
