@@ -120,26 +120,58 @@
    *   「１．」「２．」のように数字＋句点で始まる行 … 大タイトル（出題時に問題欄へ表示）
    *   「（１）」「（２）」のように数字を丸かっこで囲む行 … 小タイトル（解答欄にあらかじめ表示）
    * として扱う。どちらも採点（一致率の計算）の対象からは除外する。
-   * 小タイトルの行に、見出しだけでなく本文（自己完結した長い一文）まで
-   * 続けて書かれている場合は、マーカー部分だけを小タイトルとして残し、
-   * 続きの本文は採点対象の内容行として分離する。 */
+   *
+   * 小タイトルの行に、見出しではなく内容そのもの（次のマーカーまで他の行が
+   * 続かない＝自己完結した項目）が書かれている場合は、マーカー部分だけを
+   * 小タイトルとして残し、続きの文章は採点対象の内容行として分離する。
+   * これは「次の行が別のマーカー（または末尾）かどうか」で判定するため、
+   * 短い箇条書き（例:「（１）郵便切手類」）でも長い一文でも同じように扱える。 */
   const BIG_LABEL_RE = /^[0-9０-９]+[．.]/;
   const SMALL_LABEL_RE = /^[（(]\s*[0-9０-９]{1,2}\s*[）)]/;
-  const SELF_CONTAINED_LEN = 18;
 
-  function classifyLine(line) {
-    if (BIG_LABEL_RE.test(line)) {
-      return { kind: 'big', label: line, rest: '' };
-    }
-    const m = line.match(SMALL_LABEL_RE);
-    if (m) {
-      const rest = line.slice(m[0].length).trim();
-      if (rest && (rest.length > SELF_CONTAINED_LEN || /[。.]$/.test(rest))) {
-        return { kind: 'small', label: m[0], rest };
+  function analyzeLines(rawLines) {
+    const isBig = (l) => BIG_LABEL_RE.test(l);
+    const isSmall = (l) => SMALL_LABEL_RE.test(l);
+
+    const bigLines = [];
+    const skeletonLines = [];
+    const answerLines = [];
+
+    let i = 0;
+    while (i < rawLines.length) {
+      const line = rawLines[i];
+
+      if (isBig(line)) {
+        bigLines.push(line);
+        skeletonLines.push(line);
+        i++;
+        continue;
       }
-      return { kind: 'small', label: line, rest: '' };
+
+      const m = line.match(SMALL_LABEL_RE);
+      if (m) {
+        const marker = m[0];
+        const rest = line.slice(marker.length).trim();
+        const next = rawLines[i + 1];
+        const nextIsBoundary = !next || isBig(next) || isSmall(next);
+
+        if (rest && nextIsBoundary) {
+          // このマーカーの後に別の項目が続かない＝内容そのものがここに書かれている
+          skeletonLines.push(marker);
+          answerLines.push(rest);
+        } else {
+          // 見出しのみ。内容は後続の行に別途続く
+          skeletonLines.push(line);
+        }
+        i++;
+        continue;
+      }
+
+      answerLines.push(line);
+      i++;
     }
-    return { kind: 'content', label: '', rest: line };
+
+    return { bigLines, skeletonLines, answerLines };
   }
 
   function splitContentLines(content) {
@@ -147,36 +179,15 @@
       .split('\n')
       .map((l) => l.trim())
       .filter(Boolean);
-
-    const bigLines = [];
-    const skeletonLines = [];
-    const answerLines = [];
-
-    lines.forEach((line) => {
-      const c = classifyLine(line);
-      if (c.kind === 'big') {
-        bigLines.push(c.label);
-        skeletonLines.push(c.label);
-      } else if (c.kind === 'small') {
-        skeletonLines.push(c.label);
-        if (c.rest) answerLines.push(c.rest);
-      } else {
-        answerLines.push(c.rest);
-      }
-    });
-
-    return { bigLines, skeletonLines, answerLines };
+    return analyzeLines(lines);
   }
 
   function stripLabelLines(text) {
-    return String(text || '')
+    const lines = String(text || '')
       .split('\n')
       .map((l) => l.trim())
-      .filter(Boolean)
-      .map((l) => classifyLine(l))
-      .filter((c) => c.kind === 'content' || c.rest)
-      .map((c) => c.rest)
-      .join('\n');
+      .filter(Boolean);
+    return analyzeLines(lines).answerLines.join('\n');
   }
 
   function markFromPercent(percent) {
