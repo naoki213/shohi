@@ -158,6 +158,14 @@ p { margin: 0 0 8px; }
   white-space: pre-wrap;
 }
 .question-title { font-size: 18px; font-weight: 800; line-height: 1.7; }
+.question-outline {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(0,0,0,0.12);
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.9;
+}
 .answer-input { min-height: 140px; font-size: 15px; }
 .placeholder { color: var(--muted); }
 

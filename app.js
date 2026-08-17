@@ -116,28 +116,67 @@
     return (2 * lcs * 100) / (a.length + b.length);
   }
 
-  /* ===== 小タイトル（（１）（２）…）の抽出 =====
-   * 内容の中で「（１）」「（２）」のように始まる行は、条文の構成を示す
-   * 「小タイトル」として扱う。これらは解答欄にあらかじめ表示しておき、
-   * 採点（一致率の計算）の対象からも除外する。 */
-  const LABEL_LINE_RE = /^[（(]\s*[0-9０-９]{1,2}\s*[）)]/;
+  /* ===== 大タイトル／小タイトルの抽出 =====
+   * 内容の中で
+   *   「１．」「２．」のように数字＋句点で始まる行 … 大タイトル（出題時に問題欄へ表示）
+   *   「（１）」「（２）」のように数字を丸かっこで囲む行 … 小タイトル（解答欄にあらかじめ表示）
+   * として扱う。どちらも採点（一致率の計算）の対象からは除外する。
+   * 小タイトルの行に、見出しだけでなく本文（自己完結した長い一文）まで
+   * 続けて書かれている場合は、マーカー部分だけを小タイトルとして残し、
+   * 続きの本文は採点対象の内容行として分離する。 */
+  const BIG_LABEL_RE = /^[0-9０-９]+[．.]/;
+  const SMALL_LABEL_RE = /^[（(]\s*[0-9０-９]{1,2}\s*[）)]/;
+  const SELF_CONTAINED_LEN = 18;
+
+  function classifyLine(line) {
+    if (BIG_LABEL_RE.test(line)) {
+      return { kind: 'big', label: line, rest: '' };
+    }
+    const m = line.match(SMALL_LABEL_RE);
+    if (m) {
+      const rest = line.slice(m[0].length).trim();
+      if (rest && (rest.length > SELF_CONTAINED_LEN || /[。.]$/.test(rest))) {
+        return { kind: 'small', label: m[0], rest };
+      }
+      return { kind: 'small', label: line, rest: '' };
+    }
+    return { kind: 'content', label: '', rest: line };
+  }
 
   function splitContentLines(content) {
     const lines = String(content || '')
       .split('\n')
       .map((l) => l.trim())
       .filter(Boolean);
-    return {
-      outlineLines: lines.filter((l) => LABEL_LINE_RE.test(l)),
-      answerLines: lines.filter((l) => !LABEL_LINE_RE.test(l)),
-    };
+
+    const bigLines = [];
+    const skeletonLines = [];
+    const answerLines = [];
+
+    lines.forEach((line) => {
+      const c = classifyLine(line);
+      if (c.kind === 'big') {
+        bigLines.push(c.label);
+        skeletonLines.push(c.label);
+      } else if (c.kind === 'small') {
+        skeletonLines.push(c.label);
+        if (c.rest) answerLines.push(c.rest);
+      } else {
+        answerLines.push(c.rest);
+      }
+    });
+
+    return { bigLines, skeletonLines, answerLines };
   }
 
   function stripLabelLines(text) {
     return String(text || '')
       .split('\n')
       .map((l) => l.trim())
-      .filter((l) => l && !LABEL_LINE_RE.test(l))
+      .filter(Boolean)
+      .map((l) => classifyLine(l))
+      .filter((c) => c.kind === 'content' || c.rest)
+      .map((c) => c.rest)
       .join('\n');
   }
 
@@ -960,17 +999,25 @@
       }/${p.answerCount || 0}${p.article ? ` / ${p.article}` : ''}`;
     }
 
-    questionContainer.innerHTML = `<div class="question-title">${escapeHTML(p.title)}</div>`;
+    const { bigLines, skeletonLines } = splitContentLines(p.content);
+
+    let qHtml = `<div class="question-title">${escapeHTML(p.title)}</div>`;
+    if (bigLines.length) {
+      qHtml += `<div class="question-outline">${bigLines
+        .map((l) => `<div>${escapeHTML(l)}</div>`)
+        .join('')}</div>`;
+    }
+    questionContainer.innerHTML = qHtml;
+
     if (answerContainer) {
       answerContainer.innerHTML = '<div class="placeholder">解答すると、ここに正答と一致率が表示されます。</div>';
     }
     if (userAnswerInput) {
-      const { outlineLines } = splitContentLines(p.content);
       userAnswerInput.disabled = false;
-      if (outlineLines.length) {
-        userAnswerInput.value = outlineLines.map((l) => `${l}\n\n`).join('');
+      if (skeletonLines.length) {
+        userAnswerInput.value = skeletonLines.map((l) => `${l}\n\n`).join('');
         userAnswerInput.focus();
-        const firstBlankPos = outlineLines[0].length + 1;
+        const firstBlankPos = skeletonLines[0].length + 1;
         userAnswerInput.setSelectionRange(firstBlankPos, firstBlankPos);
       } else {
         userAnswerInput.value = '';
