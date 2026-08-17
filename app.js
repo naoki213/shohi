@@ -14,7 +14,6 @@
     APPSTATE: 'theory_app_state_v1',
     DAILYSTATS: 'theory_daily_stats_v1',
     CATEGORY_STATS: 'theory_category_stats_v1',
-    SEEDED: 'theory_seeded_v1',
   };
 
   /* ===== 便利関数 ===== */
@@ -240,25 +239,58 @@
   }
 
   function importSeeds(showAlert) {
-    const existingKeys = new Set(
-      problems.filter((p) => p.seedKey).map((p) => p.seedKey)
+    const byKey = new Map(
+      problems.filter((p) => p.seedKey).map((p) => [p.seedKey, p])
     );
     let added = 0;
+    let updated = 0;
+
     seedList.forEach((entry) => {
-      if (existingKeys.has(entry.k)) return;
-      problems.push(problemFromSeed(entry));
-      existingKeys.add(entry.k);
-      added++;
+      const existing = byKey.get(entry.k);
+      if (!existing) {
+        problems.push(problemFromSeed(entry));
+        added++;
+        return;
+      }
+
+      // 既存の問題（スコア・正答/回答数はそのまま）に、最新の参考データの
+      // 内容（題・本文・カテゴリ）を同期する。index.html側で条文を修正・
+      // 追記した場合に、既に読み込み済みの端末でも反映されるようにするため。
+      const newArticle = entry.a || '';
+      const newTitle = entry.t || '';
+      const newContent = entry.c || '';
+      const newCategories = Array.isArray(entry.g) ? entry.g.slice() : [];
+      const categoriesChanged =
+        JSON.stringify(existing.categories || []) !== JSON.stringify(newCategories);
+
+      if (
+        existing.title !== newTitle ||
+        existing.content !== newContent ||
+        existing.article !== newArticle ||
+        categoriesChanged
+      ) {
+        existing.article = newArticle;
+        existing.title = newTitle;
+        existing.content = newContent;
+        existing.categories = newCategories;
+        existing.summary = summaryFromText(newTitle);
+        existing.updatedAt = Date.now();
+        updated++;
+      }
     });
-    if (added > 0) saveProblems();
+
+    if (added > 0 || updated > 0) saveProblems();
     if (showAlert) {
+      const parts = [];
+      if (added > 0) parts.push(`追加 ${added} 件`);
+      if (updated > 0) parts.push(`更新 ${updated} 件`);
       alert(
-        added > 0
-          ? `参考データから ${added} 件の問題を追加しました。`
-          : '追加できる新しい問題はありませんでした（すべて登録済みです）。'
+        parts.length
+          ? `参考データを同期しました（${parts.join('、')}）。`
+          : '変更はありませんでした（すでに最新の状態です）。'
       );
     }
-    return added;
+    return added + updated;
   }
 
   /* ===== DOM 取得 ===== */
@@ -338,10 +370,9 @@
     saveCategoryStats();
   };
 
-  if (!localStorage.getItem(LS_KEYS.SEEDED)) {
-    importSeeds(false);
-    localStorage.setItem(LS_KEYS.SEEDED, '1');
-  }
+  // 起動のたびに参考データを同期する（未登録分の追加＋既存分の内容更新）。
+  // スコア・正答/回答数はここでは変更されない。
+  importSeeds(false);
 
   /* ===== タブ切替 ===== */
   tabButtons.forEach((btn) => {
@@ -405,11 +436,11 @@
 
   if (loadSeedBtn) {
     loadSeedBtn.addEventListener('click', () => {
-      const added = importSeeds(true);
+      const changed = importSeeds(true);
       if (seedStatus) {
         seedStatus.textContent = `登録済み: ${
           problems.filter((p) => p.seedKey && !p.deleted).length
-        } / ${seedList.length} 件（前回 +${added} 件）`;
+        } / ${seedList.length} 件（前回の同期での変更: ${changed} 件）`;
       }
       rerenderCIfVisible();
     });

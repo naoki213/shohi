@@ -101,14 +101,16 @@
       </div>
 
       <div class="card">
-        <h2>参考データの読み込み</h2>
+        <h2>参考データの同期</h2>
         <p class="muted">
-          アプリに同梱されている消費税法理論の参考データ（<span id="seedTotalCount">0</span>件）から、
-          まだ登録されていない問題だけを追加で読み込みます。既存の問題のスコアや正答/回答数はそのまま保持されます。
+          アプリに同梱されている消費税法理論の参考データ（<span id="seedTotalCount">0</span>件）は、
+          アプリを開くたびに自動で同期されます（未登録の問題を追加し、内容が更新された問題は
+          最新の内容に上書きします）。スコアや正答/回答数はそのまま保持されます。
+          反映されていない場合は下のボタンで手動でも同期できます。
         </p>
         <div id="seedStatus" class="muted"></div>
         <div class="row right">
-          <button id="loadSeedBtn" class="btn">参考データを読み込む</button>
+          <button id="loadSeedBtn" class="btn">参考データを同期する</button>
         </div>
       </div>
     </section>
