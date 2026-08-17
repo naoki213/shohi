@@ -216,6 +216,7 @@
   const exportJsonBtn = $('#exportJsonBtn');
   const importJsonInput = $('#importJsonInput');
   const purgeDeletedBtn = $('#purgeDeletedBtn');
+  const deleteAllBtn = $('#deleteAllBtn');
   const storageInfoEl = $('#storageInfo');
 
   // D
@@ -349,6 +350,42 @@
     problems = problems.filter((p) => !p.deleted);
     saveProblems();
     alert(`完全削除が完了しました。\n問題数：${beforeCount} → ${problems.length}`);
+    renderC();
+  }
+
+  function deleteAllProblems() {
+    const total = problems.length;
+    if (total === 0) {
+      alert('削除できる問題がありません。');
+      return;
+    }
+    if (
+      !confirm(
+        `登録されているすべての問題（${total}件）を完全に削除します。\nスコアや正答/回答数もすべて失われます。\n※ この操作は元に戻せません`
+      )
+    )
+      return;
+    if (!confirm('本当にすべて削除してよろしいですか？（最終確認）')) return;
+
+    problems = [];
+    appState.recentQueue = [];
+    appState.forcedQueue = [];
+    saveProblems();
+    saveAppState();
+
+    currentId = null;
+    currentPool = [];
+    if (questionContainer) {
+      questionContainer.innerHTML =
+        '<div class="placeholder">「すべてから出題」または「カテゴリを意識して出題」を押してください。</div>';
+    }
+    if (answerContainer) {
+      answerContainer.innerHTML =
+        '<div class="placeholder">解答すると、ここに正答と一致率が表示されます。</div>';
+    }
+    if (questionMeta) questionMeta.textContent = '';
+
+    alert(`すべての問題を削除しました。（${total}件 → 0件）`);
     renderC();
   }
 
@@ -609,6 +646,9 @@
 
   if (purgeDeletedBtn) {
     purgeDeletedBtn.addEventListener('click', () => purgeDeletedProblems());
+  }
+  if (deleteAllBtn) {
+    deleteAllBtn.addEventListener('click', () => deleteAllProblems());
   }
 
   /* ===== 編集モーダル ===== */
