@@ -131,10 +131,30 @@
   let dailyStats = loadJSON(LS_KEYS.DAILYSTATS, {});
   let categoryStats = loadJSON(LS_KEYS.CATEGORY_STATS, {});
 
-  /* ===== シードデータ自動読み込み（初回起動時） ===== */
-  const seedList = Array.isArray(window.SEED_THEORY_PROBLEMS)
-    ? window.SEED_THEORY_PROBLEMS
-    : [];
+  /* ===== シードデータ自動読み込み（初回起動時） =====
+   * index.html 内の <div id="theoryBank" hidden> ... </div> に直接書かれた
+   * HTML（<article class="theory-item" data-qid="..."> ... </article>）から
+   * 問題を読み込む。JSONファイルではなくHTMLとして問題を保存・追記できるようにするため。 */
+  function readSeedListFromDOM() {
+    const bank = document.getElementById('theoryBank');
+    if (!bank) return [];
+    return Array.from(bank.querySelectorAll('.theory-item')).map((el) => {
+      const qid = el.getAttribute('data-qid') || '';
+      const qEl = el.querySelector('.theory-q');
+      const title = (qEl ? qEl.textContent : '').trim();
+      const content = Array.from(el.querySelectorAll('.theory-a p'))
+        .map((p) => p.textContent.trim())
+        .filter(Boolean)
+        .join('\n');
+      const categories = (el.getAttribute('data-categories') || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      return { k: qid, t: title, c: content, g: categories, a: title };
+    });
+  }
+
+  const seedList = readSeedListFromDOM();
 
   function problemFromSeed(entry) {
     const now = Date.now();
